@@ -56,6 +56,18 @@ Les annonces vocales passent dans les AirPods. Avec un seul écouteur sorti, cel
 
 En fin de journée, « Arrêter la séance » : le résumé s'affiche et la séance est enregistrée.
 
+## Si l'écouteur n'envoie rien
+
+La ligne « AirPods » de l'écran de séance (et l'écran de réglage) dit ce qui bloque :
+
+- **non connectés** : les AirPods ne sont pas connectés à cet iPhone (connectés au Mac ou à l'iPad, par exemple). Sortir un écouteur du boîtier et vérifier dans Réglages > Bluetooth.
+- **écouteur coupé** : iOS a déconnecté l'écouteur. C'est presque toujours « Détection automatique de l'oreille » restée activée, ou l'écouteur remis dans le boîtier.
+- **aucune mesure** : connectés, mais rien n'arrive. Vérifier la détection de l'oreille et que le son de l'iPhone sort bien sur les AirPods (Centre de contrôle, sortie audio).
+
+L'appli relance l'écouteur toute seule après 8, 16, 32 puis 60 secondes, et tout de suite quand l'écouteur se reconnecte. Le bouton « Relancer l'écouteur » le fait à la demande.
+
+Le GPS indique « recherche… » tant qu'il n'a pas reçu de point. À l'intérieur, ça peut durer : le test se fait dehors.
+
 ## Après la séance
 
 « Historique » liste les séances. « Exporter (.zip) » enregistre une séance dans Fichiers, par exemple dans iCloud Drive. Les données sont aussi dans Fichiers > Sur mon iPhone > Scripting > Ski Tracker > sessions.

@@ -96,6 +96,8 @@ export type LiveState = {
   inclDeg: number | null
   speedKmh: number | null
   gpsOk: boolean
+  /** âge du dernier point GPS (s) */
+  gpsFixAgeS: number | null
   turnCount: number
   lastTurn: Turn | null
   maxSpeedKmh: number

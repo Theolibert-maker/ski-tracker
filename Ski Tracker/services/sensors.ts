@@ -3,6 +3,7 @@
 // le moteur de calcul (core/) reste testable sur ordinateur.
 
 import type { GpsFix, MotionSample } from "../core/types"
+import type { HeadphoneDriver } from "./headphones"
 
 // ---------------------------------------------------------------- AirPods
 
@@ -72,6 +73,14 @@ export function watchHeadphones(onChange: (connected: boolean) => void): () => v
     HeadphoneMotionManager.removeListener("connect", onConnect)
     HeadphoneMotionManager.removeListener("disconnect", onDisconnect)
   }
+}
+
+/** Les AirPods vus par HeadphoneLink. */
+export const scriptingHeadphones: HeadphoneDriver = {
+  available: headphonesAvailable,
+  start: (onSample, onError) => startHeadphoneMotion(onSample, onError),
+  stop: stopHeadphoneMotion,
+  watch: watchHeadphones,
 }
 
 // ---------------------------------------------------------------- GPS

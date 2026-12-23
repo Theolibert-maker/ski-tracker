@@ -14,7 +14,8 @@ import { fmtDeg } from "../core/format"
 import { DownTracker } from "../core/orientation"
 import type { Calibration, Foot, MotionSample } from "../core/types"
 import { type V3, add, norm, normalize, scale } from "../core/vec"
-import { startHeadphoneMotion, stopHeadphoneMotion } from "../services/sensors"
+import { HeadphoneLink } from "../services/headphones"
+import { scriptingHeadphones } from "../services/sensors"
 import { loadCalibration, loadSettings, saveCalibration, saveSettings } from "../services/settings"
 
 const CAPTURE_MS = 1500
@@ -65,7 +66,8 @@ export function CalibrationView(props: { foot: Foot; onClose: () => void }) {
   const [rateText, setRateText] = useState("—")
   const [sensorText, setSensorText] = useState("—")
   const [angleText, setAngleText] = useState("—")
-  const [message, setMessage] = useState("Connexion à l'écouteur…")
+  const [message, setMessage] = useState("Choisis le pied, puis fais l'étape 1.")
+  const [linkText, setLinkText] = useState("Connexion à l'écouteur…")
   const [flat, setFlat] = useState<Measure | null>(null)
   const [edge, setEdge] = useState<Measure | null>(null)
   const [busy, setBusy] = useState(false)
@@ -73,50 +75,44 @@ export function CalibrationView(props: { foot: Foot; onClose: () => void }) {
 
   const buffer = useRef<MotionSample[]>([])
   const lastSample = useRef<MotionSample | null>(null)
-  const lastWall = useRef(0)
   const tracker = useRef<DownTracker>(new DownTracker())
   const calRef = useRef<Calibration | null>(loadCalibration())
   const angle = useRef<number | null>(null)
+  const link = useRef<HeadphoneLink | null>(null)
 
   useEffect(() => {
-    let active = true
-    startHeadphoneMotion(
-      s => {
-        buffer.current.push(s)
-        if (buffer.current.length > 300) buffer.current.shift()
-        lastSample.current = s
-        lastWall.current = Date.now()
-        const d = tracker.current.update(s.t, s.rotationRate, add(s.gravity, s.userAcceleration), s.gravity)
-        const cal = calRef.current
-        angle.current = cal && d ? edgeAngleDeg(cal, d) : null
-      },
-      msg => setMessage(msg),
-    )
-      .then(() => {
-        if (active) setMessage("Écouteur prêt.")
-      })
-      .catch(e => {
-        if (active) setMessage(`AirPods indisponibles : ${e instanceof Error ? e.message : String(e)}`)
-      })
+    const l = new HeadphoneLink(s => {
+      buffer.current.push(s)
+      if (buffer.current.length > 300) buffer.current.shift()
+      lastSample.current = s
+      const d = tracker.current.update(s.t, s.rotationRate, add(s.gravity, s.userAcceleration), s.gravity)
+      const cal = calRef.current
+      angle.current = cal && d ? edgeAngleDeg(cal, d) : null
+    }, scriptingHeadphones)
+    link.current = l
+    l.start()
 
     const timer = setInterval(() => {
+      const st = l.status(Date.now())
       const b = buffer.current
       const last = lastSample.current
-      if (lastWall.current > 0 && Date.now() - lastWall.current > 2000) {
-        setRateText("aucune donnée")
-      } else if (b.length >= 2 && last) {
+      if (st.state === "streaming" && b.length >= 2 && last) {
         const span = b[b.length - 1].t - b[0].t
         setRateText(span > 0 ? `${((b.length - 1) / span).toFixed(0)} mesures/s` : "—")
         setSensorText(sensorLabel(last.sensor))
+        setLinkText("Écouteur prêt.")
+      } else {
+        setRateText(st.state === "starting" ? "connexion…" : "aucune mesure")
+        setLinkText(st.message ?? "Connexion à l'écouteur…")
       }
       const a = angle.current
       setAngleText(a == null ? "—" : `${fmtDeg(Math.abs(a))} ${a >= 0 ? "intérieure" : "extérieure"}`)
     }, 250)
 
     return () => {
-      active = false
       clearInterval(timer)
-      stopHeadphoneMotion()
+      l.stop()
+      link.current = null
     }
   }, [])
 
@@ -179,8 +175,13 @@ export function CalibrationView(props: { foot: Foot; onClose: () => void }) {
           <LabeledContent title={"Données"} value={rateText} />
           <LabeledContent title={"Capteur"} value={sensorText} />
           <Text font={"footnote"} foregroundStyle={"secondaryLabel"}>
-            {message}
+            {linkText}
           </Text>
+          <Button title={"Relancer l'écouteur"} systemImage={"arrow.clockwise"} action={() => link.current?.retryNow()} />
+        </Section>
+
+        <Section>
+          <Text>{message}</Text>
         </Section>
 
         <Section

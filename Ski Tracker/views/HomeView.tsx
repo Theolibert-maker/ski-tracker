@@ -39,14 +39,24 @@ function headphoneText(st: SessionStatus): string {
     const hz = live.sampleRateHz == null ? "" : ` · ${live.sampleRateHz.toFixed(0)} mesures/s`
     return `OK (${sensorLabel(live.sensor)})${hz}`
   }
-  if (st.headphones === "unavailable") return "indisponibles"
-  return "en attente…"
+  switch (st.headphones) {
+    case "notConnected":
+      return "non connectés"
+    case "disconnected":
+      return "écouteur coupé"
+    case "noData":
+      return "aucune mesure"
+    case "error":
+      return "erreur"
+    default:
+      return "connexion…"
+  }
 }
 
 function gpsText(st: SessionStatus): string {
   if (st.gpsError) return "erreur"
-  if (st.live?.gpsOk) return st.gpsMode === "always" ? "OK" : "OK (écran allumé)"
-  return "en attente…"
+  if (st.live?.gpsOk) return st.gpsMode === "always" ? "OK" : "OK (écran allumé seulement)"
+  return "recherche…"
 }
 
 function LiveSection(props: { live: LiveState }) {
@@ -268,6 +278,12 @@ export function HomeView() {
             <LabeledContent title={"Arrière-plan"} value={status.background ? "OK" : "refusé : garde l'écran allumé"} />
             {status.headphoneMessage ? (
               <Text font={"footnote"} foregroundStyle={"secondaryLabel"}>{status.headphoneMessage}</Text>
+            ) : null}
+            {status.headphones !== "streaming" ? (
+              <Button title={"Relancer l'écouteur"} systemImage={"arrow.clockwise"} action={() => session.retryHeadphones()} />
+            ) : null}
+            {status.gpsError ? (
+              <Text font={"footnote"} foregroundStyle={"secondaryLabel"}>{`GPS : ${status.gpsError}`}</Text>
             ) : null}
           </Section>
         ) : (

@@ -3,27 +3,24 @@
 import { SkiEngine } from "../core/engine"
 import { speakRun, speakTurn } from "../core/format"
 import type { Calibration, LiveState, MotionSample, SessionSummary } from "../core/types"
+import { HeadphoneLink, type LinkState } from "./headphones"
 import { Recorder } from "./recorder"
 import {
   backgroundIsActive,
   keepAliveInBackground,
   releaseBackground,
+  scriptingHeadphones,
   setScreenAlwaysOn,
   startGps,
-  startHeadphoneMotion,
   stopGps,
-  stopHeadphoneMotion,
-  watchHeadphones,
 } from "./sensors"
 import type { Settings } from "./settings"
 import { say } from "./voice"
 
-export type HeadphoneState = "streaming" | "waiting" | "unavailable"
-
 export type SessionStatus = {
   running: boolean
   live: LiveState | null
-  headphones: HeadphoneState
+  headphones: LinkState
   headphoneMessage: string | null
   gpsMode: "always" | "whenInUse" | null
   gpsError: string | null
@@ -33,8 +30,6 @@ export type SessionStatus = {
 }
 
 const FLUSH_EVERY_MS = 15000
-const NO_DATA_RESTART_MS = 4000
-const RESTART_COOLDOWN_MS = 8000
 const BACKGROUND_CHECK_MS = 10000
 
 class SessionController {
@@ -42,18 +37,14 @@ class SessionController {
   private recorder: Recorder | null = null
   private settings: Settings | null = null
   private timer: number | null = null
-  private unwatch: (() => void) | null = null
+  private link: HeadphoneLink | null = null
   private busy = false
   private watchdogRunning = false
 
-  private headphones: HeadphoneState = "waiting"
-  private headphoneMessage: string | null = null
   private gpsMode: "always" | "whenInUse" | null = null
   private gpsError: string | null = null
   private background = false
 
-  private lastSampleWall = 0
-  private lastRestart = 0
   private lastFlush = 0
   private lastBgCheck = 0
   private lastTurnSpeech = 0
@@ -65,11 +56,12 @@ class SessionController {
 
   status(): SessionStatus {
     const now = Date.now()
+    const link = this.link?.status(now)
     return {
       running: this.engine != null,
       live: this.engine ? this.engine.live(now) : null,
-      headphones: this.headphones,
-      headphoneMessage: this.headphoneMessage,
+      headphones: link?.state ?? "starting",
+      headphoneMessage: link?.message ?? null,
       gpsMode: this.gpsMode,
       gpsError: this.gpsError,
       background: this.background,
@@ -94,12 +86,8 @@ class SessionController {
     try {
       const startedAt = Date.now()
       this.settings = settings
-      this.headphones = "waiting"
-      this.headphoneMessage = null
       this.gpsMode = null
       this.gpsError = null
-      this.lastSampleWall = 0
-      this.lastRestart = startedAt
       this.lastFlush = startedAt
       this.lastBgCheck = startedAt
 
@@ -139,16 +127,8 @@ class SessionController {
         this.gpsError = e instanceof Error ? e.message : String(e)
       }
 
-      this.unwatch = watchHeadphones(connected => {
-        if (!this.engine) return
-        if (connected) {
-          void this.startMotion()
-        } else {
-          this.headphones = "waiting"
-          this.headphoneMessage = "AirPods déconnectés"
-        }
-      })
-      await this.startMotion()
+      this.link = new HeadphoneLink(s => this.onSample(s), scriptingHeadphones)
+      this.link.start()
 
       this.timer = setInterval(() => void this.watchdog(), 1000)
     } catch (e) {
@@ -178,21 +158,9 @@ class SessionController {
     }
   }
 
-  private async startMotion(): Promise<void> {
-    this.lastRestart = Date.now()
-    try {
-      await startHeadphoneMotion(
-        s => this.onSample(s),
-        message => {
-          this.headphones = "waiting"
-          this.headphoneMessage = message
-        },
-      )
-      if (this.headphones !== "streaming") this.headphones = "waiting"
-    } catch (e) {
-      this.headphones = "unavailable"
-      this.headphoneMessage = e instanceof Error ? e.message : String(e)
-    }
+  /** Relance l'écouteur tout de suite (bouton « Relancer l'écouteur »). */
+  retryHeadphones(): void {
+    this.link?.retryNow()
   }
 
   private onSample(s: MotionSample): void {
@@ -201,9 +169,6 @@ class SessionController {
     const wall = Date.now()
     const out = engine.onMotion(s, wall)
     this.recorder?.addMotion(s, out, wall)
-    this.lastSampleWall = wall
-    this.headphones = "streaming"
-    this.headphoneMessage = null
   }
 
   private async watchdog(): Promise<void> {
@@ -229,13 +194,6 @@ class SessionController {
       void this.recorder?.flush()
     }
 
-    const silent = this.lastSampleWall === 0 ? now - this.lastRestart : now - this.lastSampleWall
-    if (silent > NO_DATA_RESTART_MS && now - this.lastRestart > RESTART_COOLDOWN_MS) {
-      if (this.headphones === "streaming") this.headphones = "waiting"
-      stopHeadphoneMotion()
-      await this.startMotion()
-    }
-
     if (now - this.lastBgCheck >= BACKGROUND_CHECK_MS) {
       this.lastBgCheck = now
       const active = await backgroundIsActive()
@@ -246,9 +204,8 @@ class SessionController {
   private stopTimersAndSensors(): void {
     if (this.timer != null) clearInterval(this.timer)
     this.timer = null
-    this.unwatch?.()
-    this.unwatch = null
-    stopHeadphoneMotion()
+    this.link?.stop()
+    this.link = null
     stopGps()
   }
 

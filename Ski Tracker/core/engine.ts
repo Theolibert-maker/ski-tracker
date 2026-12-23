@@ -166,6 +166,7 @@ export class SkiEngine {
 
   live(nowMs: number): LiveState {
     const speed = this.speedEst.speed(nowMs)
+    const fixAge = this.speedEst.lastFixAgeS(nowMs)
     return {
       elapsedS: Math.max(0, (nowMs - this.startedAt) / 1000),
       sampleRateHz: this.hz,
@@ -174,7 +175,8 @@ export class SkiEngine {
       edgeDeg: this.lastOut?.edgeDeg ?? null,
       inclDeg: this.lastOut?.inclDeg ?? null,
       speedKmh: speed == null ? null : speed * 3.6,
-      gpsOk: speed != null,
+      gpsOk: fixAge != null && fixAge <= 60,
+      gpsFixAgeS: fixAge,
       turnCount: this.turns.length,
       lastTurn: this.turns.length ? this.turns[this.turns.length - 1] : null,
       maxSpeedKmh: this.maxSpeed * 3.6,

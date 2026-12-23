@@ -16,6 +16,13 @@ export type SpeedOptions = {
   staleS: number
   /** vitesse minimale pour compter la distance parcourue (m/s) */
   minMoveSpeed: number
+  /**
+   * À l'arrêt, iOS espace ou suspend les points GPS. Si la dernière vitesse
+   * connue est sous ce seuil (m/s), on considère qu'on est immobile (0 km/h)…
+   */
+  stillSpeed: number
+  /** … pendant au plus ce délai sans nouveau point (s). */
+  stillStaleS: number
 }
 
 export const DEFAULT_SPEED_OPTIONS: SpeedOptions = {
@@ -23,6 +30,8 @@ export const DEFAULT_SPEED_OPTIONS: SpeedOptions = {
   maxSpeed: 70,
   staleS: 5,
   minMoveSpeed: 1.0,
+  stillSpeed: 1.5,
+  stillStaleS: 60,
 }
 
 const EARTH_R = 6371000
@@ -89,8 +98,9 @@ export class SpeedEstimator {
         return false
       }
       if (dt > this.opt.staleS) {
-        // trou dans le GPS : on repart d'une fenêtre vide
-        this.pts = []
+        // points espacés (arrêt) ou trou dans le GPS : on garde seulement le point
+        // précédent, la vitesse est la moyenne entre les deux points
+        this.pts = [this.last]
         this.recent = []
       } else if (v >= this.opt.minMoveSpeed) {
         this.distance += d
@@ -119,8 +129,16 @@ export class SpeedEstimator {
   /** Vitesse courante (m/s), ou null si inconnue ou trop ancienne. */
   speed(nowMs: number): number | null {
     if (this.current == null || this.lastFixMs == null) return null
-    if ((nowMs - this.lastFixMs) / 1000 > this.opt.staleS) return null
-    return this.current
+    const age = (nowMs - this.lastFixMs) / 1000
+    if (age <= this.opt.staleS) return this.current
+    // plus de point depuis un moment : immobile si on allait lentement, sinon GPS perdu
+    if (this.current < this.opt.stillSpeed && age <= this.opt.stillStaleS) return 0
+    return null
+  }
+
+  /** Âge du dernier point GPS accepté (s), ou null s'il n'y en a pas encore. */
+  lastFixAgeS(nowMs: number): number | null {
+    return this.lastFixMs == null ? null : Math.max(0, (nowMs - this.lastFixMs) / 1000)
   }
 
   private fit(): number | null {

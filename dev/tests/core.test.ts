@@ -132,3 +132,28 @@ describe("textes", () => {
     assert.equal(txt, "Descente 2. 23 virages. Carre max 48 degrés. Vitesse max 52 kilomètres heure.")
   })
 })
+
+describe("vitesse GPS à l'arrêt", () => {
+  const base = { lat: 45.3, lon: 6.6 }
+  const fix = (t: number, x: number) => ({
+    timeMs: 1_700_000_000_000 + t * 1000,
+    latitude: base.lat,
+    longitude: base.lon + (x / (6371000 * Math.cos(base.lat * RAD))) * DEG,
+  })
+
+  it("affiche 0 km/h quand iOS espace les points (immobile)", () => {
+    const s = new SpeedEstimator()
+    s.add(fix(0, 0))
+    s.add(fix(12, 0.5))
+    s.add(fix(30, 0.2))
+    const v = s.speed(1_700_000_000_000 + 40_000)
+    assert.notEqual(v, null)
+    close(v!, 0, 0.1)
+  })
+
+  it("ne prétend pas être immobile quand le GPS se tait en pleine descente", () => {
+    const s = new SpeedEstimator()
+    for (let t = 0; t <= 10; t++) s.add(fix(t, 12 * t))
+    assert.equal(s.speed(1_700_000_000_000 + 25_000), null)
+  })
+})
