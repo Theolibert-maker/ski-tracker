@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "startedAt": 1768035600000,
+  "endedAt": 1768035823000,
+  "durationS": 223,
+  "foot": "right",
+  "calibrated": true,
+  "samples": 5550,
+  "gpsFixes": 222,
+  "turnCount": 64,
+  "runCount": 2,
+  "maxSpeedKmh": 47.482591512329385,
+  "distanceKm": 1.5709424089940613,
+  "maxEdgeInsideDeg": 51.824055935569724,
+  "maxEdgeOutsideDeg": 53.32774701517472,
+  "maxEdgeLeftTurnDeg": 51.824055935569724,
+  "maxEdgeRightTurnDeg": 53.32774701517472,
+  "avgPeakEdgeLeftDeg": 42.01229731810262,
+  "avgPeakEdgeRightDeg": 43.24454059848985,
+  "maxInclDeg": 45.11064438298149,
+  "runs": [
+    {
+      "index": 1,
+      "startMs": 1768035607200,
+      "endMs": 1768035666200,
+      "maxSpeedKmh": 47.482591512329385,
+      "distanceM": 703.7923308406316,
+      "turns": 40,
+      "maxEdgeDeg": 53.32774701517472
+    },
+    {
+      "index": 2,
+      "startMs": 1768035775200,
+      "endMs": 1768035815200,
+      "maxSpeedKmh": 37.83215882600973,
+      "distanceM": 373.89575709664814,
+      "turns": 24,
+      "maxEdgeDeg": 35.97497305419478
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Ski Tracker",
+  "icon": "figure.skiing.downhill",
+  "color": "#0A84FF",
+  "version": "1.0.0",
+  "description": "Angle de carre (AirPod fixé sur la chaussure) et vitesse GPS en ski, avec détection des virages et des descentes.",
+  "author": {
+    "name": "Théo Libert"
+  }
+}

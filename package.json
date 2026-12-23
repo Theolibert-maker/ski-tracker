@@ -1,0 +1,16 @@
+{
+  "name": "ski-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Outils de développement du script Scripting « Ski Tracker » : vérification des types et tests sur données simulées.",
+  "scripts": {
+    "check": "tsc -p tsconfig.json --noEmit && tsc -p dev/tsconfig.json --noEmit",
+    "test": "tsx --test dev/tests/*.test.ts",
+    "sim": "tsx dev/sim/demo.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}
